@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>VentPRO — Rastreabilidade</title>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222535;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0f0;
+    --text2: #8b8fa8;
+    --accent: #4f8ef7;
+    --accent-dim: rgba(79,142,247,0.15);
+    --success: #2ecc8a;
+    --success-dim: rgba(46,204,138,0.15);
+    --warning: #f7b731;
+    --warning-dim: rgba(247,183,49,0.12);
+    --danger: #f74f4f;
+    --danger-dim: rgba(247,79,79,0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+  }
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .logo-icon svg { width: 18px; height: 18px; fill: white; }
+  .logo-text { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+  .operator-badge { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(79,142,247,0.25); border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .nav { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+  .nav-btn { flex: 1; min-width: 80px; padding: 12px 8px; background: none; border: none; color: var(--text2); font-size: 12px; font-weight: 500; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--accent-dim); }
+  .content { padding: 20px 16px; max-width: 560px; margin: 0 auto; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .btn { width: 100%; padding: 12px; border-radius: var(--radius-sm); border: none; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-success { background: var(--success); color: #0a2018; }
+  .btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+  .form-input, .form-select { width: 100%; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 14px; color: var(--text); font-size: 15px; outline: none; margin-bottom: 10px; }
+  .qr-area { background: var(--surface2); border: 2px dashed var(--border2); border-radius: var(--radius); padding: 20px; text-align: center; margin-bottom: 14px; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+  .product-card { background: var(--accent-dim); border: 1px solid rgba(79,142,247,0.3); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .etapa-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); margin-bottom: 4px; cursor: pointer; border: 1px solid transparent; transition: background 0.15s; }
+  .etapa-item.done { background: var(--success-dim); border-color: rgba(46,204,138,0.2); }
+  .etapa-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .etapa-item.done .etapa-check { background: var(--success); border-color: var(--success); }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px 20px; font-size: 14px; z-index: 999; transition: transform 0.3s; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" style="min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px;">
+  <div style="text-align:center; margin-bottom:24px;">
+    <h1 style="font-size:28px;">Vent<span style="color:var(--accent);">PRO</span></h1>
+    <p style="color:var(--text2);">Controle de Rastreabilidade</p>
+  </div>
+  <div class="card" style="width:100%; max-width:360px;">
+    <input class="form-input" id="inputNome" placeholder="Nome do Operador" type="text">
+    <select class="form-select" id="inputSetor">
+      <option value="">Selecionar setor...</option>
+      <option>Montagem Mecânica</option>
+      <option>Montagem Eletroeletrônica</option>
+      <option>Testes & Calibração</option>
+      <option>Qualidade</option>
+    </select>
+    <button class="btn btn-primary" onclick="entrar()">Acessar Sistema</button>
+  </div>
+</div>
+
+<div id="mainApp" style="display:none;">
+  <div class="header">
+    <div class="logo"><div class="logo-icon"><svg viewBox="0 0 24 24" fill="white" width="18"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg></div><div class="logo-text">VentPRO</div></div>
+    <div class="operator-badge" id="operadorBadge" onclick="sair()">Operador</div>
+  </div>
+
+  <div class="nav">
+    <button class="nav-btn active" onclick="showScreen('scan')" id="nav-scan">Scan</button>
+    <button class="nav-btn" onclick="showScreen('etapas')" id="nav-etapas">Progresso</button>
+    <button class="nav-btn" onclick="showScreen('config')" id="nav-config">Painel</button>
+  </div>
+
+  <div class="content">
+    <div id="screen-scan" class="screen active">
+      <label for="qrFileInput" class="qr-area">
+        <div style="font-size:16px; font-weight:600;">Escanear QR Code</div>
+        <input id="qrFileInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="lerQRdaFoto(this)">
+      </label>
+      <div style="text-align:center; margin:10px 0; color:var(--text2);">ou</div>
+      <input class="form-input" id="inputManual" placeholder="ID Manual (ex: VP-2026-OP1234-001)">
+      <button class="btn btn-outline" onclick="carregarManual()">Carregar Equipamento</button>
+
+      <div id="produtoSection" style="display:none; margin-top:20px;">
+        <div class="product-card">
+          <div style="font-size:11px; color:var(--accent); font-weight:600; text-transform:uppercase;">Identificado</div>
+          <h2 id="produtoId">ID</h2>
+          <p id="produtoNome">Modelo</p>
+        </div>
+        <button class="btn btn-success" onclick="showScreen('etapas')">Registrar Etapas</button>
+      </div>
+    </div>
+
+    <div id="screen-etapas" class="screen">
+      <div id="etapasHeader" style="margin-bottom:15px; font-weight:600;"></div>
+      <div id="etapasList"></div>
+    </div>
+
+    <div id="screen-config" class="screen">
+      <div class="card">
+        <h4>Status do Servidor</h4>
+        <p style="font-size:12px; color:var(--success); margin-top:5px;">Conectado ao Google Sheets</p>
+        <p id="sheetsUrlLabel" style="font-size:10px; color:var(--text2); word-break:break-all; margin-top:10px;"></p>
+      </div>
+      <button class="btn btn-outline" onclick="location.reload()" style="color:var(--danger); border-color:var(--danger);">Sair / Trocar Operador</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ENDPOINT ATUALIZADO
+const SHEETS_URL = "https://script.google.com/macros/s/AKfycbz2gIa3GXejoKlziigx5Q5moGbotCS_m6W-jBvY1ag/exec";
+
+const ETAPAS_CHECKLIST = [
+  "Início de montagem do gabinete",
+  "Instalação do filtro O2",
+  "Montagem da válvula exalatória",
+  "Integração pneumática concluída",
+  "Instalação do display e eletrônica",
+  "Atualização de firmware Macawi",
+  "Calibração final concluída",
+  "Teste funcional e aprovação",
+  "Inspeção de qualidade",
+  "Embalagem e expedição"
+];
+
+let operador = { nome: "", setor: "" };
+let produtoAtual = null;
+let estados = {}; 
+
+function entrar() {
+  const nome = document.getElementById("inputNome").value.trim();
+  const setor = document.getElementById("inputSetor").value;
+  if (!nome || !setor) return;
+  operador = { nome, setor };
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("mainApp").style.display = "block";
+  document.getElementById("operadorBadge").textContent = nome.split(" ")[0];
+  document.getElementById("sheetsUrlLabel").textContent = SHEETS_URL;
+}
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("screen-" + id).classList.add("active");
+  document.getElementById("nav-" + id).classList.add("active");
+  if (id === 'etapas') renderEtapas();
+}
+
+function carregarManual() {
+  const id = document.getElementById("inputManual").value.trim();
+  if (!id) return;
+  if (!estados[id]) {
+    estados[id] = { 
+        etapas: {}, 
+        modelo: id.includes("T10") ? "VentPRO T10" : "VentPRO T15" 
+    };
+  }
+  produtoAtual = { id, ...estados[id] };
+  document.getElementById("produtoId").textContent = id;
+  document.getElementById("produtoNome").textContent = produtoAtual.modelo;
+  document.getElementById("produtoSection").style.display = "block";
+}
+
+function renderEtapas() {
+  const lista = document.getElementById("etapasList");
+  const header = document.getElementById("etapasHeader");
+  if (!produtoAtual) { lista.innerHTML = "Identifique um equipamento no Scan."; return; }
+  header.textContent = produtoAtual.id + " - " + produtoAtual.modelo;
+  lista.innerHTML = "";
+  ETAPAS_CHECKLIST.forEach(etapa => {
+    const isDone = estados[produtoAtual.id].etapas[etapa];
+    const div = document.createElement("div");
+    div.className = "etapa-item" + (isDone ? " done" : "");
+    div.innerHTML = `<div class="etapa-check"></div><div>${etapa}</div>`;
+    div.onclick = () => toggleEtapa(etapa);
+    lista.appendChild(div);
+  });
+}
+
+function toggleEtapa(etapa) {
+  const est = estados[produtoAtual.id].etapas;
+  if (est[etapa]) delete est[etapa];
+  else {
+    est[etapa] = true;
+    enviarDados(produtoAtual.id, etapa);
+  }
+  renderEtapas();
+}
+
+function enviarDados(id, etapa) {
+  const params = new URLSearchParams({
+    dataHora: new Date().toLocaleString("pt-BR"),
+    idProduto: id,
+    modelo: estados[id].modelo,
+    etapa: etapa,
+    operador: operador.nome,
+    setor: operador.setor
+  });
+  
+  fetch(SHEETS_URL + "?" + params.toString(), { method: "GET", mode: "no-cors" })
+    .then(() => showToast("Sincronizado"));
+}
+
+function lerQRdaFoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = function() {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = img.width; canvas.height = img.height;
+    ctx.drawImage(img, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height);
+    if (code) {
+      document.getElementById("inputManual").value = code.data;
+      carregarManual();
+    } else {
+      showToast("Falha na leitura do QR");
+    }
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+</script>
+</body>
+</html>
